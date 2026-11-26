@@ -9,5 +9,6 @@
   "files": ["dist", "src"],
   "engines": { "node": ">=20" },
   "scripts": { "build": "tsc -p .", "typecheck": "tsc -p . --noEmit" },
+  "devDependencies": { "typescript": "5.9.3" },
   "license": "UNLICENSED"
 }
