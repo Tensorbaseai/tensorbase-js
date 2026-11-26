@@ -10,7 +10,7 @@
  */
 
 export interface Options {
-  /** Default: TB_API_URL or http://localhost:8850 */
+  /** Default: TB_API_URL or https://gateway.tensorbase.ai */
   apiUrl?: string;
   /** A workspace API key (tbk_…) or a TensorId access token. */
   apiKey?: string;
@@ -70,7 +70,7 @@ export class Tensorbase {
   private f: typeof fetch;
 
   constructor(opts: Options = {}) {
-    this.apiUrl = (opts.apiUrl ?? env("TB_API_URL") ?? "http://localhost:8850").replace(/\/+$/, "");
+    this.apiUrl = (opts.apiUrl ?? env("TB_API_URL") ?? "https://gateway.tensorbase.ai").replace(/\/+$/, "");
     this.apiKey = opts.apiKey ?? env("TB_API_KEY") ?? env("TB_TOKEN") ?? "";
     this.workspace = opts.workspace ?? env("TB_WORKSPACE") ?? "";
     this.f = opts.fetch ?? fetch.bind(globalThis);
