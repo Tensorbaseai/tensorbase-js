@@ -100,6 +100,36 @@ export class Tensorbase {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
+  /** An authenticated request that returns the raw response (files, screenshots). */
+  async fetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
+    return this.f(this.apiUrl + path, {
+      ...init,
+      headers: { ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}), ...(init.headers as Record<string, string>) },
+    });
+  }
+
+  /** A workspace volume by name (or `vol_` id). */
+  volume(name: string): Volume {
+    return new Volume(this, name);
+  }
+
+  readonly volumes = {
+    create: (name: string, existOk = true) => Volume.create(this, name, existOk),
+    list: () => Volume.list(this),
+  };
+
+  readonly sandboxes = {
+    create: (opts?: SandboxOptions) => Sandbox.create(this, opts),
+    get: (id: string) => Sandbox.get(this, id),
+    list: () => Sandbox.list(this),
+  };
+
+  readonly desktops = {
+    create: (opts?: DesktopOptions) => Desktop.create(this, opts),
+    get: (id: string) => Desktop.get(this, id),
+    list: () => Desktop.list(this),
+  };
+
   /** A handle on a deployed function: `fn("app", "name")` or `fn("dep_…")`. */
   fn(appOrDeployment: string, name?: string): RemoteFunction {
     return new RemoteFunction(this, appOrDeployment, name);
@@ -226,3 +256,8 @@ export class Task {
     return this;
   }
 }
+
+import { Desktop, Sandbox, Volume } from "./resources.js";
+import type { DesktopOptions, SandboxOptions } from "./resources.js";
+export { Desktop, Sandbox, Volume } from "./resources.js";
+export type { Action, DesktopOptions, Egress, ExecResult, Resources, SandboxOptions, VolumeData, VolumeFile, VolumeMount } from "./resources.js";

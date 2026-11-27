@@ -1,6 +1,7 @@
 # Tensorbase SDK for JavaScript and TypeScript
 
-Call Tensorbase functions, endpoints and task queues from Node.js 20+.
+Call Tensorbase functions, endpoints and task queues, and drive volumes, sandboxes and desktops,
+from Node.js 20+.
 
 ```sh
 npm install @tensorbase/sdk
@@ -17,6 +18,23 @@ console.log(await square.map([1, 2, 3]));          // [1, 4, 9]
 
 const task = await tb.fn("hello", "total").spawn(10);
 console.log(await task.result());
+```
+
+### Volumes, sandboxes and desktops
+
+```ts
+const data = await tb.volumes.create("data");          // durable files, shared by every workload
+await data.writeFile("inputs/prompt.txt", "Summarise this repo");
+
+const sbx = await tb.sandboxes.create({ image: "tensorbase/sandbox:python3.12", volumes: [data.at("/data")] });
+const r = await sbx.exec("wc -w /data/inputs/prompt.txt");
+console.log(r.stdout);
+await sbx.delete();
+
+const desk = await tb.desktops.create({ name: "research" });
+await desk.act([{ type: "browser_open", url: "https://example.com" }]);
+const png = await desk.screenshot();
+console.log(await desk.liveUrl());                     // watch it in a browser
 ```
 
 | Option | Environment | Default |
