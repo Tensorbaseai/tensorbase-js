@@ -49,6 +49,25 @@ your function, with `type` and `traceback`).
 
 Documentation: https://docs.tensorbase.ai
 
+### Task callbacks and webhooks
+
+A task can POST its result to your server when it finishes, and workspace webhooks receive
+events (tasks, deployments, images, sandboxes, desktops, billing). Every delivery is signed
+([Standard Webhooks](https://www.standardwebhooks.com)); verify it over the raw body:
+
+```ts
+const task = await tb.fn("media", "transcribe").spawnWithCallback("https://example.com/done", audioUrl);
+
+// In your receiver (Node 20+, edge workers, browsers):
+import { verifyWebhook } from "@tensorbase/sdk";
+const event = await verifyWebhook(process.env.TB_WEBHOOK_SECRET!, request.headers, await request.text());
+if (event.type === "task.succeeded") console.log(event.data.result);
+```
+
+The secret is the workspace callback secret (`tb webhook callback-secret`) for callbacks, or the
+one shown by `tb webhook create URL` for a webhook. Deliveries are retried for about 28 hours and
+can arrive more than once: deduplicate on `event.id`.
+
 ## Develop
 
 ```sh

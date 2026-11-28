@@ -48,6 +48,8 @@ export interface TaskData {
   result: unknown;
   error: { type?: string; message?: string; traceback?: string } | null;
   created_at: string;
+  /** Receives a signed POST when the task finishes (verify it with verifyWebhook). */
+  callback_url?: string | null;
 }
 
 export interface LogLine {
@@ -225,6 +227,15 @@ export class RemoteFunction {
     const t = await this.tb.request<TaskData>("POST", `/v1/deployments/${await this.deploymentId()}/tasks`, { args });
     return new Task(this.tb, t);
   }
+
+  /**
+   * Like spawn, but Tensorbase POSTs the finished task to `callbackUrl` (instead of the
+   * deployment's callback_url), signed with the workspace callback secret.
+   */
+  async spawnWithCallback(callbackUrl: string, ...args: unknown[]): Promise<Task> {
+    const t = await this.tb.request<TaskData>("POST", `/v1/deployments/${await this.deploymentId()}/tasks`, { args, callback_url: callbackUrl });
+    return new Task(this.tb, t);
+  }
 }
 
 export class Task {
@@ -260,4 +271,6 @@ export class Task {
 import { Desktop, Sandbox, Volume } from "./resources.js";
 import type { DesktopOptions, SandboxOptions } from "./resources.js";
 export { Desktop, Sandbox, Volume } from "./resources.js";
+export { signWebhook, verifyWebhook, WebhookVerificationError, WEBHOOK_TOLERANCE_SECONDS } from "./webhooks.js";
+export type { WebhookEvent } from "./webhooks.js";
 export type { Action, DesktopOptions, Egress, ExecResult, Resources, SandboxOptions, VolumeData, VolumeFile, VolumeMount } from "./resources.js";
