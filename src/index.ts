@@ -25,17 +25,28 @@ export class TensorbaseError extends Error {
   }
 }
 
+/** A problem with one field of a call's input (or a function's output), from inputs/outputs schemas. */
+export interface ValidationDetail {
+  loc: string;
+  msg: string;
+}
+
 export class RemoteError extends Error {
-  constructor(public type: string, message: string, public traceback = "") {
+  /** For `ValidationError` (inputs/outputs schemas): the problems by field. */
+  public details: ValidationDetail[];
+  constructor(public type: string, message: string, public traceback = "", details?: ValidationDetail[] | null) {
     super(`${type}: ${message}`);
+    this.details = details ?? [];
   }
 }
+
+type CallError = { type?: string; message?: string; traceback?: string; details?: ValidationDetail[] };
 
 export interface Invocation {
   id: string;
   status: "succeeded" | "failed" | "timed_out";
   result: unknown;
-  error: { type: string; message: string; traceback?: string } | null;
+  error: CallError | null;
   duration_ms: number;
   cold_start: boolean;
 }
@@ -46,7 +57,7 @@ export interface TaskData {
   status: "pending" | "running" | "succeeded" | "failed" | "retrying" | "cancelled" | "timed_out";
   attempt: number;
   result: unknown;
-  error: { type?: string; message?: string; traceback?: string } | null;
+  error: CallError | null;
   created_at: string;
   /** Receives a signed POST when the task finishes (verify it with verifyWebhook). */
   callback_url?: string | null;
@@ -109,6 +120,15 @@ export class Tensorbase {
       headers: { ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}), ...(init.headers as Record<string, string>) },
     });
   }
+
+  /** A named signal: an event one app sends to others (see Signal). */
+  signal(name: string): Signal {
+    return new Signal(this, name);
+  }
+
+  readonly signals = {
+    list: () => Signal.list(this),
+  };
 
   /** A workspace volume by name (or `vol_` id). */
   volume(name: string): Volume {
@@ -197,7 +217,7 @@ export class RemoteFunction {
   async remote<T = unknown>(...args: unknown[]): Promise<T> {
     const inv = await this.invoke({ args });
     if (inv.status !== "succeeded") {
-      throw new RemoteError(inv.error?.type ?? inv.status, inv.error?.message ?? "", inv.error?.traceback);
+      throw new RemoteError(inv.error?.type ?? inv.status, inv.error?.message ?? "", inv.error?.traceback, inv.error?.details);
     }
     return inv.result as T;
   }
@@ -257,7 +277,7 @@ export class Task {
       this.data = (await this.tb.task(this.id, Math.max(1, Math.min(60, Math.floor(left / 1000))))).data;
     }
     if (this.data.status !== "succeeded") {
-      throw new RemoteError(this.data.error?.type ?? this.data.status, this.data.error?.message ?? "", this.data.error?.traceback);
+      throw new RemoteError(this.data.error?.type ?? this.data.status, this.data.error?.message ?? "", this.data.error?.traceback, this.data.error?.details);
     }
     return this.data.result as T;
   }
@@ -270,7 +290,10 @@ export class Task {
 
 import { Desktop, Sandbox, Volume } from "./resources.js";
 import type { DesktopOptions, SandboxOptions } from "./resources.js";
+import { Signal } from "./signals.js";
 export { Desktop, Sandbox, Volume } from "./resources.js";
+export { Signal } from "./signals.js";
+export type { SignalState } from "./signals.js";
 export { signWebhook, verifyWebhook, WebhookVerificationError, WEBHOOK_TOLERANCE_SECONDS } from "./webhooks.js";
 export type { WebhookEvent } from "./webhooks.js";
 export type { Action, DesktopOptions, Egress, ExecResult, Resources, SandboxOptions, VolumeData, VolumeFile, VolumeMount } from "./resources.js";

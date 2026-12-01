@@ -13,6 +13,9 @@ export interface Resources {
   memory?: number;
   /** MiB. */
   disk?: number;
+  /** A GPU type, or a priority list (the first type with capacity is used). */
+  gpu?: string | string[];
+  gpuCount?: number;
 }
 
 export interface VolumeMount {
@@ -58,10 +61,16 @@ export interface VolumeData {
 
 function resources(r?: Resources) {
   if (!r) return undefined;
-  const out: Record<string, number> = {};
+  const out: Record<string, number | string | string[]> = {};
   if (r.cpu !== undefined) out.cpu_millicores = Math.round(r.cpu * 1000);
   if (r.memory !== undefined) out.memory_mib = r.memory;
   if (r.disk !== undefined) out.disk_mib = r.disk;
+  const gpus = r.gpu === undefined ? [] : Array.isArray(r.gpu) ? r.gpu : [r.gpu];
+  if (gpus.length) {
+    out.gpu = gpus[0];
+    if (gpus.length > 1) out.gpu_fallbacks = gpus.slice(1);
+    if (r.gpuCount !== undefined) out.gpu_count = r.gpuCount;
+  }
   return out;
 }
 
@@ -237,6 +246,12 @@ export interface SandboxOptions {
   ttl?: number;
   fromSnapshot?: string;
   labels?: Record<string, string>;
+  /** Run Docker in the sandbox (default image tensorbase/sandbox:docker). */
+  docker?: boolean;
+  /** "performance" (default), "shared" (cheaper, shared CPU) or "spot" (cheapest; preempted with 30 s notice). */
+  capacity?: "performance" | "shared" | "spot";
+  /** Keep the root disk across stop and start (a dev box). */
+  persistent?: boolean;
   /** Seconds to wait for it to run (default 60). */
   wait?: number;
 }
@@ -249,6 +264,7 @@ export class Sandbox extends Machine {
     const body = clean({
       image: o.image, name: o.name, resources: resources(o.resources), egress: o.egress, env: o.env, secrets: o.secrets,
       volumes: mounts(o.volumes), idle_timeout_seconds: o.idleTimeout, ttl_seconds: o.ttl, from_snapshot: o.fromSnapshot, labels: o.labels,
+      docker: o.docker || undefined, capacity: o.capacity, persistent: o.persistent || undefined,
     });
     const data = await tb.request<MachineData>("POST", `/v1/workspaces/${workspace(tb)}/sandboxes?wait_seconds=${Math.min(60, Math.max(0, wait))}`, body);
     return new Sandbox(tb, data).waitRunning(wait);
