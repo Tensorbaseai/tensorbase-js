@@ -37,6 +37,29 @@ const png = await desk.screenshot();
 console.log(await desk.liveUrl());                     // watch it in a browser
 ```
 
+`docker: true` runs Docker in a sandbox (`docker`, `docker build` and `docker compose` work as
+the sandbox user), and `capacity: "spot"` makes it cheapest: when the capacity is needed it gets
+30 seconds of notice (a `sandbox.preempting` webhook), then stops.
+
+```ts
+const box = await tb.sandboxes.create({ docker: true, persistent: true });
+await box.exec("git clone https://github.com/acme/app && cd app && docker compose up -d");
+```
+
+### Signals
+
+Signals tell other apps that something happened. Every `set()` reaches each watcher once; they
+wait on the server, nothing polls.
+
+```ts
+await tb.signal("reload-model").set({ version: 7 }, { ttl: 600 });   // in one app
+
+const stop = tb.signal("reload-model").watch((s) => {                // in another
+  if (s.set) reloadModel(s.value);
+});
+await tb.signal("deploy-done").wait(60_000);                         // or wait for one
+```
+
 | Option | Environment | Default |
 | --- | --- | --- |
 | `apiKey` | `TB_API_KEY` (or `TB_TOKEN`) | — (workspace API key, `tbk_…`) |
@@ -45,7 +68,8 @@ console.log(await desk.liveUrl());                     // watch it in a browser
 
 Create API keys in the [Tensorbase Console](https://console.tensorbase.ai). Failed calls throw
 `TensorbaseError` (HTTP errors, with `status` and `code`) or `RemoteError` (an exception raised by
-your function, with `type` and `traceback`).
+your function, with `type` and `traceback`; for a `ValidationError` of an inputs schema, `details`
+lists the problems by field).
 
 Documentation: https://docs.tensorbase.ai
 
